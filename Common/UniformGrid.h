@@ -4,7 +4,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <thread>
 #include <vector>
+
+#include "../Common/ThreadPool.h"
 
 using namespace std;
 
@@ -42,7 +45,7 @@ public:
 	}
 
 	template <class PositionOf>
-	void Build(const int _count, PositionOf _positionOf)
+	void Build(const int _count, PositionOf _positionOf, bool _multithreaded)
 	{
 		Resize(_count);
 		for (int _index = 0; _index < _count; ++_index)
@@ -81,7 +84,7 @@ public:
 			sortedItems[cellFill[cellOfItem[_index]]++] = _index;
 		}
 	}
-
+	
 	int CellOf(const int _item) const
 	{
 		return cellOfItem[_item];

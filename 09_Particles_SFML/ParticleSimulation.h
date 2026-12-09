@@ -82,8 +82,7 @@ private:
 	void MonoIntegrate(const float _subDeltaTime, const MouseInput& _mouse);
 	void MultiIntegrate(const float _subDeltaTime, const MouseInput& _mouse);
 	// Grid
-	void MonoBuildGrid();
-	void MultiBuildGrid();
+	// not implemented comme ça bebou
 	// Solve
 	void MonoSolveCollisions();
 	void MultiSolveCollisions();
