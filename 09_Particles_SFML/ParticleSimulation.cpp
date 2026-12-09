@@ -175,7 +175,7 @@ void ParticleSimulation::MultiIntegrate(const float _subDeltaTime, const MouseIn
 void ParticleSimulation::Integrate(const float _subDeltaTime, const MouseInput& _mouse)
 {
 	if (!multithreaded) MonoIntegrate(_subDeltaTime, _mouse);
-	else MonoIntegrate(_subDeltaTime, _mouse);
+	else MultiIntegrate(_subDeltaTime, _mouse);
 }
 
 void ParticleSimulation::BuildGrid()
@@ -232,7 +232,7 @@ void ParticleSimulation::MonoSolveCollisions()
 
 void ParticleSimulation::MultiSolveCollisions()
 {
-
+	
 }
 
 void ParticleSimulation::SolveCollisions()
