@@ -86,5 +86,8 @@
     <ClInclude Include="..\Common\UniformGrid.h">
       <Filter>Common</Filter>
     </ClInclude>
+    <ClInclude Include="..\Common\ThreadPool.h">
+      <Filter>Common</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>

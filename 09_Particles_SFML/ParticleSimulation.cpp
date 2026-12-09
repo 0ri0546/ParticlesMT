@@ -89,7 +89,7 @@ void ParticleSimulation::Step(const float _deltaTime, const MouseInput& _mouse, 
 	}
 }
 
-void ParticleSimulation::Integrate(const float _subDeltaTime, const MouseInput& _mouse)
+void ParticleSimulation::MonoIntegrate(const float _subDeltaTime, const MouseInput& _mouse)
 {
 	const float _mouseRadiusSquared = settings.mouseRadius * settings.mouseRadius;
 
@@ -125,9 +125,40 @@ void ParticleSimulation::Integrate(const float _subDeltaTime, const MouseInput& 
 	}
 }
 
+void ParticleSimulation::MultiIntegrate(const float _subDeltaTime, const MouseInput& _mouse)
+{
+
+}
+
+void ParticleSimulation::Integrate(const float _subDeltaTime, const MouseInput& _mouse)
+{
+	if (!multithreaded) MonoIntegrate(_subDeltaTime, _mouse);
+	else MultiIntegrate(_subDeltaTime, _mouse);
+}
+
+void ParticleSimulation::MonoBuildGrid()
+{
+
+}
+
+void ParticleSimulation::MultiBuildGrid()
+{
+
+}
+
 void ParticleSimulation::BuildGrid()
 {
 	grid.Build(static_cast<int>(particles.size()), [this](const int _index) { return particles[_index].position; });
+}
+
+void ParticleSimulation::MonoSolveCollisions()
+{
+
+}
+
+void ParticleSimulation::MultiSolveCollisions()
+{
+
 }
 
 void ParticleSimulation::SolveCollisions()
@@ -175,6 +206,16 @@ void ParticleSimulation::SolveCollisions()
 	{
 		KeepInWorld(_particle);
 	}
+}
+
+void ParticleSimulation::MonoApplyCohesion()
+{
+
+}
+
+void ParticleSimulation::MultiApplyCohesion()
+{
+
 }
 
 void ParticleSimulation::ApplyCohesion()

@@ -77,6 +77,21 @@ private:
 	void ApplyCohesion();
 	void KeepInWorld(Particle& _particle) const;
 
+private:
+	// Integration
+	void MonoIntegrate(const float _subDeltaTime, const MouseInput& _mouse);
+	void MultiIntegrate(const float _subDeltaTime, const MouseInput& _mouse);
+	// Grid
+	void MonoBuildGrid();
+	void MultiBuildGrid();
+	// Solve
+	void MonoSolveCollisions();
+	void MultiSolveCollisions();
+	// Cohesion
+	void MonoApplyCohesion();
+	void MultiApplyCohesion();
+
+private:
 	SimulationSettings settings;
 	unsigned int seed;
 	mt19937 random;

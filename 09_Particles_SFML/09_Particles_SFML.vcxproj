@@ -149,6 +149,7 @@
     <ClCompile Include="ParticleWindow.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\Common\ThreadPool.h" />
     <ClInclude Include="ContactStats.h" />
     <ClInclude Include="ParticleAppSettings.h" />
     <ClInclude Include="ParticleBench.h" />
