@@ -1,5 +1,7 @@
 #include "ParticleSimulation.h"
 
+#include "../Common/ThreadPool.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -127,7 +129,47 @@ void ParticleSimulation::MonoIntegrate(const float _subDeltaTime, const MouseInp
 
 void ParticleSimulation::MultiIntegrate(const float _subDeltaTime, const MouseInput& _mouse)
 {
+	static auto _chunkFunc = [&] (int _index, int _begin, int _end)
+	{
+		const float _mouseRadiusSquared = settings.mouseRadius * settings.mouseRadius;
 
+		for (int i = _begin; i < _end; ++i)
+		{
+			auto& _particle = particles[i];
+			sf::Vector2f _acceleration(0.0f, settings.gravity);
+
+			/* Turbulence : un petit coup aléatoire, différent pour chaque particule et chaque sous-pas */
+			_acceleration.x += rand() % 10; //turbulenceNoise(random) * settings.turbulence;
+			_acceleration.y += rand() % 10; //turbulenceNoise(random) * settings.turbulence;
+
+			if (_mouse.direction != 0)
+			{
+				const sf::Vector2f _toMouse = _mouse.position - _particle.position;
+				const float _distanceSquared = _toMouse.x * _toMouse.x + _toMouse.y * _toMouse.y;
+				if (_distanceSquared < _mouseRadiusSquared && _distanceSquared > 1.0f)
+				{
+					_acceleration += _toMouse / sqrt(_distanceSquared) * settings.mouseForce * static_cast<float>(_mouse.direction);
+				}
+			}
+
+			/* Verlet : nouvelle position = position + vitesse + accélération * dt² */
+			sf::Vector2f _velocity = (_particle.position - _particle.previousPosition) * settings.damping;
+
+			/* Vitesse plafonnée à un rayon par sous-pas : une particule ne traverse jamais sa voisine */
+			const float _stepSquared = _velocity.x * _velocity.x + _velocity.y * _velocity.y;
+			if (_stepSquared > settings.radius * settings.radius)
+			{
+				_velocity *= settings.radius / sqrt(_stepSquared);
+			}
+			_particle.previousPosition = _particle.position;
+			_particle.position += _velocity + _acceleration * (_subDeltaTime * _subDeltaTime);
+		}
+	};
+
+	static int _threads = thread::hardware_concurrency();
+	const int _count = particles.size();
+	static ThreadPool pool(_threads);
+	pool.ParallelFor(_count, _count / _threads, _chunkFunc);
 }
 
 void ParticleSimulation::Integrate(const float _subDeltaTime, const MouseInput& _mouse)
