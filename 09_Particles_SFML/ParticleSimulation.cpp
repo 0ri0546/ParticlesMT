@@ -6,13 +6,15 @@
 #include <cmath>
 
 ParticleSimulation::ParticleSimulation(const SimulationSettings& _settings, const unsigned int _seed)
-	: settings(_settings), seed(_seed), random(_seed), stats(_settings.radius)
+	: settings(_settings), seed(_seed), stats(_settings.radius)
 {
 	grid.Configure(settings.worldWidth, settings.worldHeight, settings.radius * 2.0f);
 }
 
 void ParticleSimulation::Reset(const int _count)
 {
+	thread_local mt19937 random(seed);
+	thread_local normal_distribution<float> turbulenceNoise{ 0.0f, 1.0f };
 	random.seed(seed); // Même graine = même scène : indispensable pour comparer mono et multi
 	turbulenceNoise.reset();
 	particles.clear();
@@ -32,6 +34,7 @@ void ParticleSimulation::AddParticles(const int _count)
 	const int _gooCount = static_cast<int>(_count * settings.gooFraction);
 	uniform_real_distribution<float> _jitter(-0.2f, 0.2f);
 	uniform_real_distribution<float> _speed(-0.5f, 0.5f);
+	thread_local mt19937 random(seed);
 
 	for (int _index = 0; _index < _count; ++_index)
 	{
@@ -94,6 +97,8 @@ void ParticleSimulation::Step(const float _deltaTime, const MouseInput& _mouse, 
 void ParticleSimulation::MonoIntegrate(const float _subDeltaTime, const MouseInput& _mouse)
 {
 	const float _mouseRadiusSquared = settings.mouseRadius * settings.mouseRadius;
+	thread_local mt19937 random(seed);
+	thread_local normal_distribution<float> turbulenceNoise{ 0.0f, 1.0f };
 
 	for (Particle& _particle : particles)
 	{
@@ -132,6 +137,8 @@ void ParticleSimulation::MultiIntegrate(const float _subDeltaTime, const MouseIn
 	static auto _chunkFunc = [&] (int _index, int _begin, int _end)
 	{
 		const float _mouseRadiusSquared = settings.mouseRadius * settings.mouseRadius;
+		thread_local mt19937 random(seed);
+		thread_local normal_distribution<float> turbulenceNoise{ 0.0f, 1.0f };
 
 		for (int i = _begin; i < _end; ++i)
 		{
@@ -139,8 +146,8 @@ void ParticleSimulation::MultiIntegrate(const float _subDeltaTime, const MouseIn
 			sf::Vector2f _acceleration(0.0f, settings.gravity);
 
 			/* Turbulence : un petit coup aléatoire, différent pour chaque particule et chaque sous-pas */
-			_acceleration.x += rand() % 10; //turbulenceNoise(random) * settings.turbulence;
-			_acceleration.y += rand() % 10; //turbulenceNoise(random) * settings.turbulence;
+			_acceleration.x += turbulenceNoise(random) * settings.turbulence;
+			_acceleration.y += turbulenceNoise(random) * settings.turbulence;
 
 			if (_mouse.direction != 0)
 			{
@@ -236,8 +243,7 @@ void ParticleSimulation::MultiSolveCollisions()
 
 void ParticleSimulation::SolveCollisions()
 {
-	if (!multithreaded) MonoSolveCollisions();
-	else MultiSolveCollisions();
+	MonoSolveCollisions();
 }
 
 void ParticleSimulation::MonoApplyCohesion()
@@ -345,6 +351,7 @@ void ParticleSimulation::MultiApplyCohesion()
 
 void ParticleSimulation::ApplyCohesion()
 {
+	MonoApplyCohesion(); return;
 	if (!multithreaded) MonoApplyCohesion();
 	else MultiApplyCohesion();
 }
