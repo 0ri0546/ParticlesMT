@@ -98,4 +98,7 @@ private:
 
 	bool multithreaded = false;
 	int threadCount = 1;
+
+	 mt19937 random;
+	 normal_distribution<float> turbulenceNoise{ 0.0f, 1.0f };
 };

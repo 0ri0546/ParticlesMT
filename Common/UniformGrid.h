@@ -45,7 +45,7 @@ public:
 	}
 
 	template <class PositionOf>
-	void Build(const int _count, PositionOf _positionOf, bool _multithreaded)
+	void Build(const int _count, PositionOf _positionOf)
 	{
 		Resize(_count);
 		for (int _index = 0; _index < _count; ++_index)

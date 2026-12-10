@@ -6,15 +6,13 @@
 #include <cmath>
 
 ParticleSimulation::ParticleSimulation(const SimulationSettings& _settings, const unsigned int _seed)
-	: settings(_settings), seed(_seed), stats(_settings.radius)
+	: settings(_settings), seed(_seed), random(_seed), stats(_settings.radius)
 {
 	grid.Configure(settings.worldWidth, settings.worldHeight, settings.radius * 2.0f);
 }
 
 void ParticleSimulation::Reset(const int _count)
 {
-	thread_local mt19937 random(seed);
-	thread_local normal_distribution<float> turbulenceNoise{ 0.0f, 1.0f };
 	random.seed(seed); // Même graine = même scène : indispensable pour comparer mono et multi
 	turbulenceNoise.reset();
 	particles.clear();
@@ -34,7 +32,6 @@ void ParticleSimulation::AddParticles(const int _count)
 	const int _gooCount = static_cast<int>(_count * settings.gooFraction);
 	uniform_real_distribution<float> _jitter(-0.2f, 0.2f);
 	uniform_real_distribution<float> _speed(-0.5f, 0.5f);
-	thread_local mt19937 random(seed);
 
 	for (int _index = 0; _index < _count; ++_index)
 	{
@@ -97,16 +94,14 @@ void ParticleSimulation::Step(const float _deltaTime, const MouseInput& _mouse, 
 void ParticleSimulation::MonoIntegrate(const float _subDeltaTime, const MouseInput& _mouse)
 {
 	const float _mouseRadiusSquared = settings.mouseRadius * settings.mouseRadius;
-	thread_local mt19937 random(seed);
-	thread_local normal_distribution<float> turbulenceNoise{ 0.0f, 1.0f };
 
 	for (Particle& _particle : particles)
 	{
 		sf::Vector2f _acceleration(0.0f, settings.gravity);
 
 		/* Turbulence : un petit coup aléatoire, différent pour chaque particule et chaque sous-pas */
-		_acceleration.x += turbulenceNoise(random) * settings.turbulence;
-		_acceleration.y += turbulenceNoise(random) * settings.turbulence;
+		_acceleration.x += rand() % 10; //turbulenceNoise(random) * settings.turbulence;
+		_acceleration.y += rand() % 10; //turbulenceNoise(random) * settings.turbulence;
 
 		if (_mouse.direction != 0)
 		{
@@ -137,8 +132,6 @@ void ParticleSimulation::MultiIntegrate(const float _subDeltaTime, const MouseIn
 	static auto _chunkFunc = [&] (int _index, int _begin, int _end)
 	{
 		const float _mouseRadiusSquared = settings.mouseRadius * settings.mouseRadius;
-		thread_local mt19937 random(seed);
-		thread_local normal_distribution<float> turbulenceNoise{ 0.0f, 1.0f };
 
 		for (int i = _begin; i < _end; ++i)
 		{
@@ -146,8 +139,8 @@ void ParticleSimulation::MultiIntegrate(const float _subDeltaTime, const MouseIn
 			sf::Vector2f _acceleration(0.0f, settings.gravity);
 
 			/* Turbulence : un petit coup aléatoire, différent pour chaque particule et chaque sous-pas */
-			_acceleration.x += turbulenceNoise(random) * settings.turbulence;
-			_acceleration.y += turbulenceNoise(random) * settings.turbulence;
+			_acceleration.x += rand() % 10; // turbulenceNoise(random)* settings.turbulence;
+			_acceleration.y += rand() % 10; //turbulenceNoise(random) * settings.turbulence;
 
 			if (_mouse.direction != 0)
 			{
@@ -186,7 +179,7 @@ void ParticleSimulation::Integrate(const float _subDeltaTime, const MouseInput& 
 
 void ParticleSimulation::BuildGrid()
 {
-	grid.Build(static_cast<int>(particles.size()), [this](const int _index) { return particles[_index].position; }, multithreaded);
+	grid.Build(static_cast<int>(particles.size()), [this](const int _index) { return particles[_index].position; });
 }
 
 void ParticleSimulation::MonoSolveCollisions()
@@ -236,9 +229,118 @@ void ParticleSimulation::MonoSolveCollisions()
 	}
 }
 
+
 void ParticleSimulation::MultiSolveCollisions()
 {
-	
+	const int count = static_cast<int>(particles.size());
+
+	if (count == 0)
+		return;
+
+	const float minDistance = settings.radius * 2.f;
+	const float minDistanceSquared = minDistance * minDistance;
+
+	const unsigned int threadCount =
+		std::max(1u, std::thread::hardware_concurrency());
+
+	static ThreadPool pool(static_cast<int>(threadCount));
+
+	constexpr int batchSize = 128;
+
+	const int batchCount =
+		(count + batchSize - 1) / batchSize;
+
+	using CollisionPair = std::pair<int, int>;
+
+	std::vector<std::vector<CollisionPair>> localPairs(batchCount);
+
+	pool.ParallelFor(
+		count,
+		batchSize,
+		[&](int batch, int begin, int end)
+		{
+			auto& pairs = localPairs[batch];
+
+			for (int index = begin; index < end; ++index)
+			{
+				const int cell = grid.CellOf(index);
+
+				const int cellX = grid.CellX(cell);
+				const int cellY = grid.CellY(cell);
+
+				for (int y = std::max(cellY - 1, 0);
+					y <= std::min(cellY + 1, grid.GetRowCount() - 1);
+					++y)
+				{
+					for (int x = std::max(cellX - 1, 0);
+						x <= std::min(cellX + 1, grid.GetColumnCount() - 1);
+						++x)
+					{
+						const int neighbourCell = grid.CellAt(x, y);
+
+						for (int slot = grid.CellBegin(neighbourCell);
+							slot < grid.CellEnd(neighbourCell);
+							++slot)
+						{
+							const int other = grid.ItemAt(slot);
+
+							if (other <= index)
+								continue;
+
+							pairs.emplace_back(index, other);
+						}
+					}
+				}
+			}
+		}
+	);
+
+	std::vector<CollisionPair> pairs;
+
+	size_t pairCount = 0;
+
+	for (const auto& batchPairs : localPairs)
+		pairCount += batchPairs.size();
+
+	pairs.reserve(pairCount);
+
+	for (const auto& batchPairs : localPairs)
+	{
+		pairs.insert(
+			pairs.end(),
+			batchPairs.begin(),
+			batchPairs.end()
+		);
+	}
+
+	for (const auto& [index, other] : pairs)
+	{
+		const sf::Vector2f delta =
+			particles[index].position -
+			particles[other].position;
+
+		const float distanceSquared =
+			delta.x * delta.x +
+			delta.y * delta.y;
+
+		if (distanceSquared < minDistanceSquared &&
+			distanceSquared > 1e-6f)
+		{
+			const float distance = std::sqrt(distanceSquared);
+			const float overlap = minDistance - distance;
+
+			const sf::Vector2f push =
+				delta / distance * (0.5f * overlap);
+
+			particles[index].position += push;
+			particles[other].position -= push;
+
+			stats.Record(overlap);
+		}
+	}
+
+	for (Particle& particle : particles)
+		KeepInWorld(particle);
 }
 
 void ParticleSimulation::SolveCollisions()
