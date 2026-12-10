@@ -74,19 +74,12 @@ private:
 	void Integrate(const float _subDeltaTime, const MouseInput& _mouse);
 	void BuildGrid();
 	void SolveCollisions();
-	void ApplyCohesion();
 	void KeepInWorld(Particle& _particle) const;
 
 private:
-	// Integration
-	void MonoIntegrate(const float _subDeltaTime, const MouseInput& _mouse);
-	void MultiIntegrate(const float _subDeltaTime, const MouseInput& _mouse);
 	// Solve
 	void MonoSolveCollisions();
 	void MultiSolveCollisions();
-	// Cohesion
-	void MonoApplyCohesion();
-	void MultiApplyCohesion();
 
 private:
 	SimulationSettings settings;
