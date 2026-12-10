@@ -166,26 +166,15 @@ void ParticleSimulation::MultiIntegrate(const float _subDeltaTime, const MouseIn
 		}
 	};
 
-	static int _threads = thread::hardware_concurrency();
-	const int _count = particles.size();
-	static ThreadPool pool(_threads);
-	pool.ParallelFor(_count, _count / _threads, _chunkFunc);
+	const int _count = static_cast<int>(particles.size());
+	static ThreadPool s_pool(threadCount);
+	s_pool.ParallelFor(_count, _count / (threadCount * 4), _chunkFunc);
 }
 
 void ParticleSimulation::Integrate(const float _subDeltaTime, const MouseInput& _mouse)
 {
 	if (!multithreaded) MonoIntegrate(_subDeltaTime, _mouse);
 	else MultiIntegrate(_subDeltaTime, _mouse);
-}
-
-void ParticleSimulation::MonoBuildGrid()
-{
-
-}
-
-void ParticleSimulation::MultiBuildGrid()
-{
-
 }
 
 void ParticleSimulation::BuildGrid()
@@ -252,16 +241,6 @@ void ParticleSimulation::SolveCollisions()
 
 void ParticleSimulation::MonoApplyCohesion()
 {
-
-}
-
-void ParticleSimulation::MultiApplyCohesion()
-{
-
-}
-
-void ParticleSimulation::ApplyCohesion()
-{
 	/*
 	* La glu : deux grains de glu proches (mais pas en contact) s'attirent un peu.
 	* La portée dépasse une cellule : on regarde 2 cellules de chaque côté (5 x 5 cellules).
@@ -306,6 +285,67 @@ void ParticleSimulation::ApplyCohesion()
 			}
 		}
 	}
+}
+
+void ParticleSimulation::MultiApplyCohesion()
+{
+	auto chunkFunc = [&](int _chunk, int _begin, int _end)
+	{
+		/*
+		* La glu : deux grains de glu proches (mais pas en contact) s'attirent un peu.
+		* La portée dépasse une cellule : on regarde 2 cellules de chaque côté (5 x 5 cellules).
+		*/
+		const float _minDistance = settings.radius * 2.0f;
+		const float _reach = _minDistance * settings.gooReach;
+		const float _reachSquared = _reach * _reach;
+		const int _cellReach = static_cast<int>(ceil(_reach / grid.GetCellSize()));
+
+		for (int _index = _begin; _index < _end; ++_index)
+		{
+			if (particles[_index].material != Material::Goo)
+			{
+				continue;
+			}
+			const int _cellX = grid.CellX(grid.CellOf(_index));
+			const int _cellY = grid.CellY(grid.CellOf(_index));
+
+			for (int _y = max(_cellY - _cellReach, 0); _y <= min(_cellY + _cellReach, grid.GetRowCount() - 1); ++_y)
+			{
+				for (int _x = max(_cellX - _cellReach, 0); _x <= min(_cellX + _cellReach, grid.GetColumnCount() - 1); ++_x)
+				{
+					const int _cell = grid.CellAt(_x, _y);
+					for (int _slot = grid.CellBegin(_cell); _slot < grid.CellEnd(_cell); ++_slot)
+					{
+						const int _other = grid.ItemAt(_slot);
+						if (_other <= _index || particles[_other].material != Material::Goo)
+						{
+							continue;
+						}
+
+						const sf::Vector2f _delta = particles[_other].position - particles[_index].position;
+						const float _distanceSquared = _delta.x * _delta.x + _delta.y * _delta.y;
+						if (_distanceSquared < _reachSquared && _distanceSquared > _minDistance * _minDistance)
+						{
+							const float _distance = sqrt(_distanceSquared);
+							const sf::Vector2f _pull = _delta / _distance * (settings.gooStrength * (_distance - _minDistance));
+							particles[_index].position += _pull;
+							particles[_other].position -= _pull;
+						}
+					}
+				}
+			}
+		}
+	};
+
+	const int _count = static_cast<int>(particles.size());
+	static ThreadPool s_pool(threadCount);
+	s_pool.ParallelFor(_count, _count / (threadCount * 4), chunkFunc);
+}
+
+void ParticleSimulation::ApplyCohesion()
+{
+	if (!multithreaded) MonoApplyCohesion();
+	else MultiApplyCohesion();
 }
 
 void ParticleSimulation::KeepInWorld(Particle& _particle) const
