@@ -243,7 +243,8 @@ void ParticleSimulation::MultiSolveCollisions()
 
 void ParticleSimulation::SolveCollisions()
 {
-	MonoSolveCollisions();
+	if(!multithreaded) MonoSolveCollisions();
+	else MultiSolveCollisions();
 }
 
 void ParticleSimulation::MonoApplyCohesion()
@@ -351,7 +352,6 @@ void ParticleSimulation::MultiApplyCohesion()
 
 void ParticleSimulation::ApplyCohesion()
 {
-	MonoApplyCohesion(); return;
 	if (!multithreaded) MonoApplyCohesion();
 	else MultiApplyCohesion();
 }
