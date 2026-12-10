@@ -179,20 +179,10 @@ void ParticleSimulation::Integrate(const float _subDeltaTime, const MouseInput& 
 
 void ParticleSimulation::BuildGrid()
 {
-	grid.Build(static_cast<int>(particles.size()), [this](const int _index) { return particles[_index].position; });
+	grid.Build(static_cast<int>(particles.size()), [this](const int _index) { return particles[_index].position; }, multithreaded);
 }
 
 void ParticleSimulation::MonoSolveCollisions()
-{
-
-}
-
-void ParticleSimulation::MultiSolveCollisions()
-{
-
-}
-
-void ParticleSimulation::SolveCollisions()
 {
 	const float _minDistance = settings.radius * 2.0f;
 	const float _minDistanceSquared = _minDistance * _minDistance;
@@ -237,6 +227,17 @@ void ParticleSimulation::SolveCollisions()
 	{
 		KeepInWorld(_particle);
 	}
+}
+
+void ParticleSimulation::MultiSolveCollisions()
+{
+	
+}
+
+void ParticleSimulation::SolveCollisions()
+{
+	if (!multithreaded) MonoSolveCollisions();
+	else MultiSolveCollisions();
 }
 
 void ParticleSimulation::MonoApplyCohesion()
