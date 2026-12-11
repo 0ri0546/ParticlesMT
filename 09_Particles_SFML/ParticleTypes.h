@@ -39,6 +39,7 @@ struct SimulationSettings
 	float damping = 0.999f;      // Frottement de l'air
 	float turbulence = 60.0f;    // Agitation aléatoire (pixels / s²), pour que les tas ne soient pas trop réguliers
 	float gooFraction = 0.25f;   // Le premier quart des particules créées est de la glu
+	int gooCount = 0;            // Le nombre de particules de glu (initialisé à la création)
 	float gooReach = 1.6f;       // Portée de la cohésion, en diamètres
 	float gooStrength = 0.015f;  // Part de l'écart corrigée à chaque sous-pas
 	float mouseForce = 6000.0f;  // Clic gauche : attire, clic droit : repousse
