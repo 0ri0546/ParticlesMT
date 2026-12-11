@@ -10,10 +10,16 @@
 * ============================================================
 */
 
+enum class Material : uint32_t {
+	Sand,
+	Goo
+};
+
 struct Particle
 {
 	sf::Vector2f position;
 	sf::Vector2f previousPosition; // Verlet : la vitesse est (position - previousPosition) / dt
+	Material material;
 };
 
 struct MouseInput

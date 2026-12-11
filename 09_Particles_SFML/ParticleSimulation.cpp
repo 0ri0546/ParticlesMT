@@ -32,6 +32,7 @@ void ParticleSimulation::AddParticles(const int _count)
 	settings.gooCount = static_cast<int>(_count * settings.gooFraction);
 	uniform_real_distribution<float> _jitter(-0.2f, 0.2f);
 	uniform_real_distribution<float> _speed(-0.5f, 0.5f);
+	particles.reserve(_count);
 
 	for (int _index = 0; _index < _count; ++_index)
 	{
@@ -40,7 +41,8 @@ void ParticleSimulation::AddParticles(const int _count)
 		Particle _particle;
 		_particle.position = { settings.radius + 0.5f + _column * _spacing + _jitter(random), settings.radius + 0.5f + _row * _spacing + _jitter(random) };
 		_particle.previousPosition = _particle.position - sf::Vector2f(_speed(random), _speed(random));
-		particles.push_back(_particle);
+		_particle.material = _index < settings.gooCount ? Material::Goo : Material::Sand;
+		particles.emplace_back(_particle);
 	}
 }
 
@@ -185,7 +187,7 @@ void ParticleSimulation::MonoSolveCollisions()
 					}
 
 					// Cohesion here
-					if (_index > settings.gooCount)
+					if (_particle.material != Material::Goo)
 					{
 						continue;
 					}
@@ -322,7 +324,7 @@ void ParticleSimulation::MultiSolveCollisions()
 		}
 
 		// Cohesion here
-		if (index > settings.gooCount)
+		if (_particle.material != Material::Goo)
 		{
 			continue;
 		}

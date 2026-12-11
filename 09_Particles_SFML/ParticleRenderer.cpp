@@ -20,7 +20,7 @@ void ParticleRenderer::BuildVertices(const ParticleSimulation& _simulation, sf::
 		const Particle& _particle = _particles[_index];
 		const sf::Vector2f _velocity = (_particle.position - _particle.previousPosition) / _subDeltaTime;
 		const float _speed = sqrt(_velocity.x * _velocity.x + _velocity.y * _velocity.y);
-		const sf::Color _color = SpeedColor(_speed, _index < _gooCount);
+		const sf::Color _color = SpeedColor(_speed, _index < _gooCount ? Material::Goo : Material::Sand);
 
 		/* Un carré = deux triangles */
 		const float _left = _particle.position.x - _radius;
@@ -36,9 +36,9 @@ void ParticleRenderer::BuildVertices(const ParticleSimulation& _simulation, sf::
 	}
 }
 
-sf::Color ParticleRenderer::SpeedColor(const float _speed, bool _material) const
+sf::Color ParticleRenderer::SpeedColor(const float _speed, const Material& _material) const
 {
-	const int _key = static_cast<int>(_speed * 0.5f) * 2 + _material;
+	const int _key = static_cast<int>(_speed * 0.5f) * 2 + static_cast<int>(_material);
 	const auto _found = colorCache.find(_key);
 	if (_found != colorCache.end())
 	{
@@ -46,7 +46,7 @@ sf::Color ParticleRenderer::SpeedColor(const float _speed, bool _material) const
 	}
 
 	const float _t = min(_speed / 500.0f, 1.0f);
-	const sf::Color _color = _material
+	const sf::Color _color = _material == Material::Goo
 		? sf::Color(static_cast<uint8_t>(80 + 175 * _t), static_cast<uint8_t>(200 - 70 * _t), static_cast<uint8_t>(110 - 50 * _t))
 		: sf::Color(static_cast<uint8_t>(60 + 195 * _t), static_cast<uint8_t>(150 - 20 * _t), static_cast<uint8_t>(255 - 195 * _t));
 	colorCache.emplace(_key, _color);
