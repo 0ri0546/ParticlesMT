@@ -10,17 +10,10 @@
 * ============================================================
 */
 
-enum class Material : uint32_t // 32 bits : pas d'octets de remplissage dans Particle (l'empreinte lit tous les octets)
-{
-	Sand = 0,
-	Goo = 1,
-};
-
 struct Particle
 {
 	sf::Vector2f position;
 	sf::Vector2f previousPosition; // Verlet : la vitesse est (position - previousPosition) / dt
-	Material material = Material::Sand;
 };
 
 struct MouseInput

@@ -40,7 +40,6 @@ void ParticleSimulation::AddParticles(const int _count)
 		Particle _particle;
 		_particle.position = { settings.radius + 0.5f + _column * _spacing + _jitter(random), settings.radius + 0.5f + _row * _spacing + _jitter(random) };
 		_particle.previousPosition = _particle.position - sf::Vector2f(_speed(random), _speed(random));
-		_particle.material = _index < settings.gooCount ? Material::Goo : Material::Sand;
 		particles.push_back(_particle);
 	}
 }
@@ -239,6 +238,7 @@ void ParticleSimulation::MultiSolveCollisions()
 		[&](int batch, int begin, int end)
 		{
 			auto& pairs = localPairs[batch];
+			pairs.reserve(end - begin);
 
 			for (int index = begin; index < end; ++index)
 			{
@@ -294,9 +294,12 @@ void ParticleSimulation::MultiSolveCollisions()
 
 	for (const auto& [index, other] : pairs)
 	{
+		auto& _particle = particles[index];
+		auto& _other = particles[other];
+
 		sf::Vector2f delta =
-			particles[index].position -
-			particles[other].position;
+			_particle.position -
+			_other.position;
 
 		const float distanceSquared =
 			delta.x * delta.x +
@@ -312,8 +315,8 @@ void ParticleSimulation::MultiSolveCollisions()
 			const sf::Vector2f push =
 				delta / distance * (0.5f * overlap);
 
-			particles[index].position += push;
-			particles[other].position -= push;
+			_particle.position += push;
+			_other.position -= push;
 
 			stats.Record(overlap);
 		}
@@ -327,11 +330,11 @@ void ParticleSimulation::MultiSolveCollisions()
 		delta = -delta;
 		const float _reach = minDistance * settings.gooReach;
 		const float _reachSquared = _reach * _reach;
-		if (distanceSquared < _reachSquared && distanceSquared > minDistance * minDistance)
+		if (distanceSquared < _reachSquared && distanceSquared > minDistanceSquared)
 		{
 			const sf::Vector2f _pull = delta / distance * (settings.gooStrength * (distance - minDistance));
-			particles[index].position += _pull;
-			particles[other].position -= _pull;
+			_particle.position += _pull;
+			_other.position -= _pull;
 		}
 	}
 
