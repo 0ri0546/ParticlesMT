@@ -4,6 +4,7 @@
 #include <random>
 #include <string>
 #include <vector>
+#include <memory>
 
 #include "../Common/SfmlHud.h"
 #include "../Common/UniformGrid.h"
@@ -94,4 +95,7 @@ private:
 
 	 mt19937 random;
 	 normal_distribution<float> turbulenceNoise{ 0.0f, 1.0f };
+
+	 std::unique_ptr<ThreadPool> pool;
+	 int poolThreadCount = 0;
 };

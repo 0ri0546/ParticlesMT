@@ -46,11 +46,26 @@ void ParticleSimulation::AddParticles(const int _count)
 	}
 }
 
+
 void ParticleSimulation::SetThreading(const bool _multithreaded, const int _threadCount)
 {
 	multithreaded = _multithreaded;
-	threadCount = _threadCount;
+	threadCount = max(1, _threadCount);
+
+	if (!multithreaded)
+	{
+		pool.reset();
+		poolThreadCount = 0;
+		return;
+	}
+
+	if (pool && poolThreadCount == threadCount)
+		return;
+
+	pool = make_unique<ThreadPool>(threadCount);
+	poolThreadCount = threadCount;
 }
+
 
 string ParticleSimulation::GetModeLabel() const
 {
@@ -58,7 +73,7 @@ string ParticleSimulation::GetModeLabel() const
 	{
 		return "Mono";
 	}
-	return "Multi, " + to_string(threadCount) + " threads (a coder : tout tourne encore sur 1 thread)";
+	return "Multi, " + to_string(threadCount) + " threads";
 }
 
 void ParticleSimulation::Step(const float _deltaTime, const MouseInput& _mouse, FrameProfile& _profile)
@@ -227,17 +242,13 @@ void ParticleSimulation::MultiSolveCollisions()
 	const int columns = grid.GetColumnCount();
 	const int rows = grid.GetRowCount();
 
-	const unsigned int threadCount = std::thread::hardware_concurrency();
-
-	static ThreadPool pool(static_cast<int>(threadCount));
-
 	constexpr int batchSize = 128;
 	const int batchCount = (count + batchSize - 1) / batchSize;
 
 	using CollisionPair = std::pair<int, int>;
 	std::vector<std::vector<CollisionPair>> localPairs(batchCount);
 
-	pool.ParallelFor(
+	pool->ParallelFor(
 		count,
 		batchSize,
 		[&](int batch, int begin, int end)
