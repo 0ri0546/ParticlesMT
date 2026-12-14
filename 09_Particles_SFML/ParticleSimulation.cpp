@@ -210,6 +210,7 @@ void ParticleSimulation::MonoSolveCollisions()
 	}
 }
 
+
 void ParticleSimulation::MultiSolveCollisions()
 {
 	const int count = static_cast<int>(particles.size());
@@ -217,21 +218,23 @@ void ParticleSimulation::MultiSolveCollisions()
 	if (count == 0)
 		return;
 
-	const float minDistance = settings.radius * 2.f;
+	const float minDistance = settings.radius * 2.0f;
 	const float minDistanceSquared = minDistance * minDistance;
+	const float reach = minDistance * settings.gooReach;
+	const float reachSquared = reach * reach;
+	const float gooStrength = settings.gooStrength;
 
-	const unsigned int threadCount =
-		std::max(1u, std::thread::hardware_concurrency());
+	const int columns = grid.GetColumnCount();
+	const int rows = grid.GetRowCount();
+
+	const unsigned int threadCount = std::thread::hardware_concurrency();
 
 	static ThreadPool pool(static_cast<int>(threadCount));
 
 	constexpr int batchSize = 128;
-
-	const int batchCount =
-		(count + batchSize - 1) / batchSize;
+	const int batchCount = (count + batchSize - 1) / batchSize;
 
 	using CollisionPair = std::pair<int, int>;
-
 	std::vector<std::vector<CollisionPair>> localPairs(batchCount);
 
 	pool.ParallelFor(
@@ -246,22 +249,27 @@ void ParticleSimulation::MultiSolveCollisions()
 			{
 				const int cell = grid.CellOf(index);
 
-				const int cellX = grid.CellX(cell);
-				const int cellY = grid.CellY(cell);
+				const int cellX = cell % columns;
+				const int cellY = cell / columns;
 
-				for (int y = std::max(cellY - 1, 0);
-					y <= std::min(cellY + 1, grid.GetRowCount() - 1);
-					++y)
+				const int minX = std::max(cellX - 1, 0);
+				const int maxX = std::min(cellX + 1, columns - 1);
+
+				const int minY = std::max(cellY - 1, 0);
+				const int maxY = std::min(cellY + 1, rows - 1);
+
+				for (int y = minY; y <= maxY; ++y)
 				{
-					for (int x = std::max(cellX - 1, 0);
-						x <= std::min(cellX + 1, grid.GetColumnCount() - 1);
-						++x)
-					{
-						const int neighbourCell = grid.CellAt(x, y);
+					const int rowOffset = y * columns;
 
-						for (int slot = grid.CellBegin(neighbourCell);
-							slot < grid.CellEnd(neighbourCell);
-							++slot)
+					for (int x = minX; x <= maxX; ++x)
+					{
+						const int neighbourCell = rowOffset + x;
+
+						const int cellBegin = grid.CellBegin(neighbourCell);
+						const int cellEnd = grid.CellEnd(neighbourCell);
+
+						for (int slot = cellBegin; slot < cellEnd; ++slot)
 						{
 							const int other = grid.ItemAt(slot);
 
@@ -276,73 +284,53 @@ void ParticleSimulation::MultiSolveCollisions()
 		}
 	);
 
-	std::vector<CollisionPair> pairs;
-
-	size_t pairCount = 0;
-
-	for (const auto& batchPairs : localPairs)
-		pairCount += batchPairs.size();
-
-	pairs.reserve(pairCount);
-
+	// Cohesion here
 	for (const auto& batchPairs : localPairs)
 	{
-		pairs.insert(
-			pairs.end(),
-			batchPairs.begin(),
-			batchPairs.end()
-		);
-	}
-
-	for (const auto& [index, other] : pairs)
-	{
-		auto& _particle = particles[index];
-		auto& _other = particles[other];
-
-		sf::Vector2f delta =
-			_particle.position -
-			_other.position;
-
-		const float distanceSquared =
-			delta.x * delta.x +
-			delta.y * delta.y;
-		const float distance = std::sqrt(distanceSquared);
-
-		if (distanceSquared < minDistanceSquared &&
-			distanceSquared > 1e-6f)
+		for (const auto& [index, other] : batchPairs)
 		{
+			Particle& particle = particles[index];
+			Particle& otherParticle = particles[other];
+
+			const bool isGoo = particle.material == Material::Goo;
+
+			sf::Vector2f delta = particle.position - otherParticle.position;
+
+			const float distanceSquared = delta.x * delta.x + delta.y * delta.y;
+			const bool collision = distanceSquared < minDistanceSquared && distanceSquared > 1e-6f;
+			const bool cohesion = isGoo && distanceSquared < reachSquared && distanceSquared > minDistanceSquared;
+
+			if (!collision && !cohesion)
+				continue;
+
 			const float distance = std::sqrt(distanceSquared);
-			const float overlap = minDistance - distance;
 
-			const sf::Vector2f push =
-				delta / distance * (0.5f * overlap);
+			if (collision)
+			{
+				const float overlap = minDistance - distance;
+				const sf::Vector2f push = delta / distance * (0.5f * overlap);
 
-			_particle.position += push;
-			_other.position -= push;
+				particle.position += push;
+				otherParticle.position -= push;
 
-			stats.Record(overlap);
-		}
+				stats.Record(overlap);
+			}
 
-		// Cohesion here
-		if (_particle.material != Material::Goo)
-		{
-			continue;
-		}
+			if (cohesion)
+			{
+				delta = -delta;
+				const sf::Vector2f pull = delta / distance * (gooStrength * (distance - minDistance));
 
-		delta = -delta;
-		const float _reach = minDistance * settings.gooReach;
-		const float _reachSquared = _reach * _reach;
-		if (distanceSquared < _reachSquared && distanceSquared > minDistanceSquared)
-		{
-			const sf::Vector2f _pull = delta / distance * (settings.gooStrength * (distance - minDistance));
-			_particle.position += _pull;
-			_other.position -= _pull;
+				particle.position += pull;
+				otherParticle.position -= pull;
+			}
 		}
 	}
 
 	for (Particle& particle : particles)
 		KeepInWorld(particle);
 }
+
 
 void ParticleSimulation::SolveCollisions()
 {
