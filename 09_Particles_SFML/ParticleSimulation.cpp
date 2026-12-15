@@ -46,10 +46,6 @@ void ParticleSimulation::AddParticles(const int _count)
 	}
 }
 
-namespace
-{
-	int CollisionBandCount = 16;
-}
 
 void ParticleSimulation::SetThreading(const bool _multithreaded, const int _threadCount)
 {
@@ -68,7 +64,6 @@ void ParticleSimulation::SetThreading(const bool _multithreaded, const int _thre
 
 	pool = make_unique<ThreadPool>(threadCount);
 	poolThreadCount = threadCount;
-	CollisionBandCount = threadCount;
 }
 
 
@@ -164,6 +159,8 @@ void ParticleSimulation::BuildGrid()
 
 namespace
 {
+	constexpr int CollisionBandCount = 16;
+
 	struct CollisionParams
 	{
 		float minDistance = 0.0f;
