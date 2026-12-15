@@ -46,6 +46,10 @@ void ParticleSimulation::AddParticles(const int _count)
 	}
 }
 
+namespace
+{
+	int CollisionBandCount = 16;
+}
 
 void ParticleSimulation::SetThreading(const bool _multithreaded, const int _threadCount)
 {
@@ -64,6 +68,7 @@ void ParticleSimulation::SetThreading(const bool _multithreaded, const int _thre
 
 	pool = make_unique<ThreadPool>(threadCount);
 	poolThreadCount = threadCount;
+	CollisionBandCount = threadCount;
 }
 
 
@@ -157,64 +162,180 @@ void ParticleSimulation::BuildGrid()
 	grid.Build(static_cast<int>(particles.size()), [this](const int _index) { return particles[_index].position; });
 }
 
-void ParticleSimulation::MonoSolveCollisions()
+namespace
 {
-	const float _minDistance = settings.radius * 2.0f;
-	const float _minDistanceSquared = _minDistance * _minDistance;
-	const float _reach = _minDistance * settings.gooReach;
-	const float _reachSquared = _reach * _reach;
-
-	for (int _index = 0; _index < static_cast<int>(particles.size()); ++_index)
+	struct CollisionParams
 	{
-		const int _cellX = grid.CellX(grid.CellOf(_index));
-		const int _cellY = grid.CellY(grid.CellOf(_index));
+		float minDistance = 0.0f;
+		float minDistanceSquared = 0.0f;
+		float reachSquared = 0.0f;
+		float gooStrength = 0.0f;
+	};
 
-		/* La cellule de la particule et ses 8 voisines */
-		for (int _y = max(_cellY - 1, 0); _y <= min(_cellY + 1, grid.GetRowCount() - 1); ++_y)
+	inline CollisionParams MakeCollisionParams(const SimulationSettings& _settings)
+	{
+		CollisionParams _params;
+		_params.minDistance = _settings.radius * 2.0f;
+		_params.minDistanceSquared = _params.minDistance * _params.minDistance;
+		const float _reach = _params.minDistance * _settings.gooReach;
+		_params.reachSquared = _reach * _reach;
+		_params.gooStrength = _settings.gooStrength;
+		return _params;
+	}
+
+	inline void ResolvePair(Particle& _particle, Particle& _other, const CollisionParams& _params, ContactStats& _stats, const bool _recordStats)
+	{
+		const bool _isGoo = _particle.material == Material::Goo;
+		sf::Vector2f _delta = _particle.position - _other.position;
+		const float _distanceSquared = _delta.x * _delta.x + _delta.y * _delta.y;
+		const bool _collision = _distanceSquared < _params.minDistanceSquared && _distanceSquared > 1e-6f;
+		const bool _cohesion = _isGoo && _distanceSquared < _params.reachSquared && _distanceSquared > _params.minDistanceSquared;
+		if (!_collision && !_cohesion)
 		{
-			for (int _x = max(_cellX - 1, 0); _x <= min(_cellX + 1, grid.GetColumnCount() - 1); ++_x)
+			return;
+		}
+
+		const float _distance = std::sqrt(_distanceSquared);
+		if (_collision)
+		{
+			const float _overlap = _params.minDistance - _distance;
+			const sf::Vector2f _push = _delta / _distance * (0.5f * _overlap);
+			_particle.position += _push;
+			_other.position -= _push;
+			if (_recordStats)
 			{
-				const int _cell = grid.CellAt(_x, _y);
-				for (int _slot = grid.CellBegin(_cell); _slot < grid.CellEnd(_cell); ++_slot)
+				_stats.Record(_overlap);
+			}
+		}
+
+		if (_cohesion)
+		{
+			_delta = -_delta;
+			const sf::Vector2f _pull = _delta / _distance * (_params.gooStrength * (_distance - _params.minDistance));
+			_particle.position += _pull;
+			_other.position -= _pull;
+		}
+	}
+
+	inline void ResolveSameCell(vector<Particle>& _particles, const UniformGrid& _grid, const int _cell,
+		const CollisionParams& _params, ContactStats& _stats, const bool _recordStats)
+	{
+		const int _begin = _grid.CellBegin(_cell);
+		const int _end = _grid.CellEnd(_cell);
+		for (int _a = _begin; _a < _end; ++_a)
+		{
+			const int _indexA = _grid.ItemAt(_a);
+			for (int _b = _a + 1; _b < _end; ++_b)
+			{
+				const int _indexB = _grid.ItemAt(_b);
+				ResolvePair(_particles[_indexA], _particles[_indexB], _params, _stats, _recordStats);
+			}
+		}
+	}
+
+	inline void ResolveTwoCells(vector<Particle>& _particles, const UniformGrid& _grid, const int _cellA, const int _cellB,
+		const CollisionParams& _params, ContactStats& _stats, const bool _recordStats)
+	{
+		const int _beginA = _grid.CellBegin(_cellA);
+		const int _beginB = _grid.CellBegin(_cellB);
+		const int _endA = _grid.CellEnd(_cellA);
+		const int _endB = _grid.CellEnd(_cellB);
+		if (_beginA == _endA || _beginB == _endB)
+		{
+			return;
+		}
+		for (int _a = _beginA; _a < _endA; ++_a)
+		{
+			const int _indexA = _grid.ItemAt(_a);
+			for (int _b = _grid.CellBegin(_cellB); _b < _endB; ++_b)
+			{
+				const int _indexB = _grid.ItemAt(_b);
+				ResolvePair(_particles[_indexA], _particles[_indexB], _params, _stats, _recordStats);
+			}
+		}
+	}
+
+	inline void ResolveBand(vector<Particle>& _particles, const UniformGrid& _grid, const int _bandBeginRow, const int _bandEndRow,
+		const CollisionParams& _params, ContactStats& _stats, const bool _recordStats)
+	{
+		static constexpr int Offsets[4][2] = { { 0, 1 }, { 1, -1 }, { 1, 0 }, { 1, 1 } };
+		const int _columns = _grid.GetColumnCount();
+		for (int _y = _bandBeginRow; _y < _bandEndRow; ++_y)
+		{
+			for (int _x = 0; _x < _columns; ++_x)
+			{
+				const int _cell = _grid.CellAt(_x, _y);
+				if (_grid.CellBegin(_cell) == _grid.CellEnd(_cell))
 				{
-					const int _other = grid.ItemAt(_slot);
+					continue;
+				}
+				ResolveSameCell(_particles, _grid, _cell, _params, _stats, _recordStats);
 
-					if (_other <= _index)
-					{
-						continue; // Chaque paire une seule fois
-					}
-
-					auto& _particle = particles[_index];
-					auto& _otherParticle = particles[_other];
-
-					sf::Vector2f _delta = _particle.position - _otherParticle.position;
-					const float _distanceSquared = _delta.x * _delta.x + _delta.y * _delta.y;
-					const float _distance = sqrt(_distanceSquared);
-
-					if (_distanceSquared < _minDistanceSquared && _distanceSquared > 1e-6f)
-					{
-						/* Chacune recule de la moitié du chevauchement */
-						const float _overlap = _minDistance - _distance;
-						const sf::Vector2f _push = _delta / _distance * (0.5f * _overlap);
-						_particle.position += _push;
-						_otherParticle.position -= _push; // On écrit dans _index ET dans l'autre particule
-						stats.Record(_overlap);
-					}
-
-					// Cohesion here
-					if (_particle.material != Material::Goo)
+				for (const auto& _offset : Offsets)
+				{
+					const int _nx = _x + _offset[0];
+					const int _ny = _y + _offset[1];
+					if (_nx < 0 || _nx >= _columns || _ny < _bandBeginRow || _ny >= _bandEndRow)
 					{
 						continue;
 					}
-
-					_delta = -_delta;
-					if (_distanceSquared < _reachSquared && _distanceSquared > _minDistance * _minDistance)
-					{
-						const sf::Vector2f _pull = _delta / _distance * (settings.gooStrength * (_distance - _minDistance));
-						_particle.position += _pull;
-						_otherParticle.position -= _pull;
-					}
+					ResolveTwoCells(_particles, _grid, _cell, _grid.CellAt(_nx, _ny), _params, _stats, _recordStats);
 				}
+			}
+		}
+	}
+
+	inline void ResolveBandBoundary(vector<Particle>& _particles, const UniformGrid& _grid, const int _rowA,
+		const CollisionParams& _params, ContactStats& _stats, const bool _recordStats)
+	{
+		const int _columns = _grid.GetColumnCount();
+		const int _rowB = _rowA + 1;
+		for (int _x = 0; _x < _columns; ++_x)
+		{
+			const int _cellA = _grid.CellAt(_x, _rowA);
+			if (_grid.CellBegin(_cellA) == _grid.CellEnd(_cellA))
+			{
+				continue;
+			}
+			if (_x > 0)
+			{
+				ResolveTwoCells(_particles, _grid, _cellA, _grid.CellAt(_x - 1, _rowB), _params, _stats, _recordStats);
+			}
+			ResolveTwoCells(_particles, _grid, _cellA, _grid.CellAt(_x, _rowB), _params, _stats, _recordStats);
+			if (_x + 1 < _columns)
+			{
+				ResolveTwoCells(_particles, _grid, _cellA, _grid.CellAt(_x + 1, _rowB), _params, _stats, _recordStats);
+			}
+		}
+	}
+}
+
+void ParticleSimulation::MonoSolveCollisions()
+{
+	if (particles.empty())
+	{
+		return;
+	}
+
+	const CollisionParams _params = MakeCollisionParams(settings);
+	const int _rows = grid.GetRowCount();
+
+	for (int _pass = 0; _pass < 2; ++_pass)
+	{
+		const bool _recordStats = _pass == 1;
+		for (int _band = 0; _band < CollisionBandCount; ++_band)
+		{
+			const int _beginRow = (_band * _rows) / CollisionBandCount;
+			const int _endRow = ((_band + 1) * _rows) / CollisionBandCount;
+			ResolveBand(particles, grid, _beginRow, _endRow, _params, stats, _recordStats);
+		}
+
+		for (int _band = 1; _band < CollisionBandCount; ++_band)
+		{
+			const int _boundaryRow = (_band * _rows) / CollisionBandCount;
+			if (_boundaryRow > 0 && _boundaryRow < _rows)
+			{
+				ResolveBandBoundary(particles, grid, _boundaryRow - 1, _params, stats, _recordStats);
 			}
 		}
 	}
@@ -225,123 +346,45 @@ void ParticleSimulation::MonoSolveCollisions()
 	}
 }
 
-
 void ParticleSimulation::MultiSolveCollisions()
 {
-	const int count = static_cast<int>(particles.size());
-
-	if (count == 0)
-		return;
-
-	const float minDistance = settings.radius * 2.0f;
-	const float minDistanceSquared = minDistance * minDistance;
-	const float reach = minDistance * settings.gooReach;
-	const float reachSquared = reach * reach;
-	const float gooStrength = settings.gooStrength;
-
-	const int columns = grid.GetColumnCount();
-	const int rows = grid.GetRowCount();
-
-	constexpr int batchSize = 128;
-	const int batchCount = (count + batchSize - 1) / batchSize;
-
-	using CollisionPair = std::pair<int, int>;
-	std::vector<std::vector<CollisionPair>> localPairs(batchCount);
-
-	pool->ParallelFor(
-		count,
-		batchSize,
-		[&](int batch, int begin, int end)
-		{
-			auto& pairs = localPairs[batch];
-			pairs.reserve(end - begin);
-
-			for (int index = begin; index < end; ++index)
-			{
-				const int cell = grid.CellOf(index);
-
-				const int cellX = cell % columns;
-				const int cellY = cell / columns;
-
-				const int minX = std::max(cellX - 1, 0);
-				const int maxX = std::min(cellX + 1, columns - 1);
-
-				const int minY = std::max(cellY - 1, 0);
-				const int maxY = std::min(cellY + 1, rows - 1);
-
-				for (int y = minY; y <= maxY; ++y)
-				{
-					const int rowOffset = y * columns;
-
-					for (int x = minX; x <= maxX; ++x)
-					{
-						const int neighbourCell = rowOffset + x;
-
-						const int cellBegin = grid.CellBegin(neighbourCell);
-						const int cellEnd = grid.CellEnd(neighbourCell);
-
-						for (int slot = cellBegin; slot < cellEnd; ++slot)
-						{
-							const int other = grid.ItemAt(slot);
-
-							if (other <= index)
-								continue;
-
-							pairs.emplace_back(index, other);
-						}
-					}
-				}
-			}
-		}
-	);
-
-	// Cohesion here
-	for (const auto& batchPairs : localPairs)
+	if (particles.empty())
 	{
-		for (const auto& [index, other] : batchPairs)
-		{
-			Particle& particle = particles[index];
-			Particle& otherParticle = particles[other];
+		return;
+	}
 
-			const bool isGoo = particle.material == Material::Goo;
+	const CollisionParams _params = MakeCollisionParams(settings);
+	const int _rows = grid.GetRowCount();
 
-			sf::Vector2f delta = particle.position - otherParticle.position;
-
-			const float distanceSquared = delta.x * delta.x + delta.y * delta.y;
-			const bool collision = distanceSquared < minDistanceSquared && distanceSquared > 1e-6f;
-			const bool cohesion = isGoo && distanceSquared < reachSquared && distanceSquared > minDistanceSquared;
-
-			if (!collision && !cohesion)
-				continue;
-
-			const float distance = std::sqrt(distanceSquared);
-
-			if (collision)
+	for (int _pass = 0; _pass < 2; ++_pass)
+	{
+		const bool _recordStats = _pass == 1;
+		pool->ParallelFor(
+			CollisionBandCount,
+			1,
+			[&](int _band, int, int)
 			{
-				const float overlap = minDistance - distance;
-				const sf::Vector2f push = delta / distance * (0.5f * overlap);
-
-				particle.position += push;
-				otherParticle.position -= push;
-
-				stats.Record(overlap);
+				const int _beginRow = (_band * _rows) / CollisionBandCount;
+				const int _endRow = ((_band + 1) * _rows) / CollisionBandCount;
+				ResolveBand(particles, grid, _beginRow, _endRow, _params, stats, _recordStats);
 			}
+		);
 
-			if (cohesion)
+		for (int _band = 1; _band < CollisionBandCount; ++_band)
+		{
+			const int _boundaryRow = (_band * _rows) / CollisionBandCount;
+			if (_boundaryRow > 0 && _boundaryRow < _rows)
 			{
-				delta = -delta;
-				const sf::Vector2f pull = delta / distance * (gooStrength * (distance - minDistance));
-
-				particle.position += pull;
-				otherParticle.position -= pull;
+				ResolveBandBoundary(particles, grid, _boundaryRow - 1, _params, stats, _recordStats);
 			}
 		}
 	}
 
-	for (Particle& particle : particles)
-		KeepInWorld(particle);
+	for (Particle& _particle : particles)
+	{
+		KeepInWorld(_particle);
+	}
 }
-
 
 void ParticleSimulation::SolveCollisions()
 {

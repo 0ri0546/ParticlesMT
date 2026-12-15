@@ -1,0 +1,29 @@
+Étape : 0 - Mesurer l'état de départ
+Idée proposée : Lancer le test et le bench existants pour mesurer le temps par frame et vérifier le chevauchement maximal.
+Problème rencontré : Avec 60 000 particules et 8 threads, on est autour de 30 ms par frame, soit environ 33 images par seconde. L'objectif est 60 images par seconde avec 40 000 à 50 000 particules.
+Solution trouvée : Le profilage montre que l'étape "Collisions" est le principal goulot d'étranglement. C'est elle qu'il faut accélérer, sans toucher aux données des particules.
+État actuel : Le test mono/multi passe et le bench sert de référence.
+
+Étape : 1 - Réduire le nombre de sous-pas (tentative abandonnée)
+Idée proposée : Passer de 8 à 3 sous-pas par frame pour faire moins de travail.
+Problème rencontré : Le gain de vitesse est réel, mais la simulation devient instable et les chevauchements remontent jusqu'à 4 px. De plus, cela modifie les réglages de la simulation et non le solveur de collisions.
+Solution trouvée : Cette méthode est abandonnée. Il faut garder 8 sous-pas et optimiser uniquement MonoSolveCollisions et MultiSolveCollisions.
+État actuel : Les réglages d'origine sont conservés.
+
+Étape : 2 - Calculer les déplacements de chaque particule en parallèle, puis les appliquer (tentative abandonnée)
+Idée proposée : Chaque particule regarde ses voisines, calcule son propre déplacement, puis on applique tous les déplacements à la fin. C'est simple à paralléliser puisque chaque particule écrit dans son propre résultat.
+Problème rencontré : La vitesse est très bonne, mais dans un tas dense les poussées opposées s'annulent : un paquet de particules comprimées reste comprimé. Le pire chevauchement réel reste proche de 4 px, même avec deux itérations.
+Solution trouvée : Cette méthode ne convient pas pour les tas denses. Il faut conserver une résolution qui propage les corrections de proche en proche, comme le solveur d'origine.
+État actuel : Cette piste est abandonnée.
+
+Étape : 3 - Trier les paires proches puis les résoudre (tentative abandonnée)
+Idée proposée : Construire d'abord une liste des paires proches ou en contact, puis résoudre uniquement cette liste.
+Problème rencontré : Sans marge, les nouvelles collisions créées pendant la résolution sont manquées et le chevauchement reste élevé. Avec une marge, le chevauchement est bon mais la construction et le parcours de la liste coûtent trop cher : on reste autour de 28 ms par frame.
+Solution trouvée : La liste de paires ajoute trop de travail mémoire. Il vaut mieux parcourir directement les cellules de la grille.
+État actuel : Cette piste est abandonnée.
+
+Étape : 4 - Découper le monde en bandes horizontales et résoudre en parallèle
+Idée proposée : Couper la grille en 16 bandes horizontales. Chaque thread s'occupe de l'intérieur d'une bande : les particules d'une bande ne sont jamais touchées par un autre thread. Une fois les bandes terminées, on traite séquentiellement les quelques paires qui traversent les frontières entre deux bandes.
+Problème rencontré : Avec une seule passe, quelques chevauchements résiduels restent autour de 3,5 px, ce qui dépasse la limite demandée de 2 à 3 px.
+Solution trouvée : Faire une deuxième passe de la même méthode. La première passe résout l'essentiel, la seconde nettoie les chevauchements restants. Les statistiques ne sont enregistrées que pendant la dernière passe pour que le HUD affiche le vrai chevauchement final. On ignore aussi les cellules vides pour gagner du temps.
+État actuel : Le test passe : multi == mono, avec un pire chevauchement final de 0,59 px et 0 % de chevauchements profonds. Sur 50 000 particules avec 8 threads, le bench donne environ 15,0 ms par frame, soit environ 66 images par seconde.

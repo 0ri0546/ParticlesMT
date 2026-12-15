@@ -46,5 +46,6 @@ int ParticleTest::Run() const
 	}
 	cout << "TEST OK : multi (" << _threadCount << " threads) == mono sur " << settings.testFrames << " frames, "
 		<< settings.testCount << " particules, empreinte " << hex << _mono.GetChecksum() << dec << endl;
+	cout << _mono.GetStatsLine() << endl;
 	return EXIT_SUCCESS;
 }
