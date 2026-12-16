@@ -12,7 +12,8 @@
 
 enum class Material : uint32_t {
 	Sand,
-	Goo
+	Goo,
+	Conflictual // dès que 2 particules conflictual se touchent, ça créer un duel entre les particules (avec des points de vie etc..)
 };
 
 struct Particle
