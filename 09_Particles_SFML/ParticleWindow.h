@@ -51,4 +51,7 @@ private:
 	int frameIndex = 0;
 	string message;
 	chrono::steady_clock::time_point frameStart;
+
+	bool conflictualEncounterStarted = false;
+	bool magneticAttractionEnabled = false;
 };

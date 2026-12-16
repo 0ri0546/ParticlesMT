@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include <memory>
+#include <utility>
 
 #include "../Common/SfmlHud.h"
 #include "../Common/UniformGrid.h"
@@ -71,6 +72,19 @@ public:
 
 	uint64_t GetChecksum() const; // Empreinte des particules : deux simulations identiques ont la même
 
+
+	void SpawnConflictualPair();
+
+	bool AreConflictualTouching() const;
+
+	bool HasConflictualPair() const
+	{
+		return conflictualIndices.first >= 0 &&
+			conflictualIndices.second >= 0;
+	}
+
+	void ApplyConflictualAttraction(float _deltaTime);
+
 private:
 	void Integrate(const float _subDeltaTime, const MouseInput& _mouse);
 	void BuildGrid();
@@ -98,4 +112,6 @@ private:
 
 	 std::unique_ptr<ThreadPool> pool;
 	 int poolThreadCount = 0;
+
+	 pair<int, int> conflictualIndices = { -1, -1 };
 };

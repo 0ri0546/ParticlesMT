@@ -23,6 +23,7 @@ ParticleWindow::ParticleWindow(const ParticleAppSettings& _settings)
 		cout << "Police introuvable : HUD desactive" << endl;
 	}
 	simulation.Reset(settings.windowCount);
+	simulation.SpawnConflictualPair();
 	ApplyThreading();
 }
 
@@ -37,6 +38,18 @@ int ParticleWindow::Run(const int _autoCaptureFrame)
 		if (!paused)
 		{
 			simulation.Step(settings.deltaTime, ReadMouse(), profile);
+
+			if (magneticAttractionEnabled)
+			{
+				simulation.ApplyConflictualAttraction(settings.deltaTime);
+			}
+
+			if (!conflictualEncounterStarted &&
+				simulation.AreConflictualTouching())
+			{
+				conflictualEncounterStarted = true;
+				paused = true;
+			}
 		}
 		renderer.BuildVertices(simulation, vertices, profile);
 		Render(_autoCaptureFrame);
@@ -88,6 +101,10 @@ void ParticleWindow::HandleKey(const sf::Keyboard::Key _key)
 		break;
 	case sf::Keyboard::Key::R:
 		simulation.Reset(settings.windowCount);
+		simulation.SpawnConflictualPair();
+		conflictualEncounterStarted = false;
+		magneticAttractionEnabled = false;
+		paused = false;
 		challenge.Stop();
 		break;
 	case sf::Keyboard::Key::C:
@@ -110,6 +127,11 @@ void ParticleWindow::HandleKey(const sf::Keyboard::Key _key)
 	case sf::Keyboard::Key::F12:
 		screenshotRequested = true;
 		break;
+	case sf::Keyboard::Key::D:
+	{
+		magneticAttractionEnabled = !magneticAttractionEnabled;
+		break;
+	}
 	default:
 		break;
 	}

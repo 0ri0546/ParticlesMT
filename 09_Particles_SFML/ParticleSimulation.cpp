@@ -13,9 +13,10 @@ ParticleSimulation::ParticleSimulation(const SimulationSettings& _settings, cons
 
 void ParticleSimulation::Reset(const int _count)
 {
-	random.seed(seed); // Même graine = même scène : indispensable pour comparer mono et multi
+	random.seed(seed);
 	turbulenceNoise.reset();
 	particles.clear();
+	conflictualIndices = { -1, -1 };
 	AddParticles(_count);
 }
 
@@ -406,4 +407,79 @@ uint64_t ParticleSimulation::GetChecksum() const
 		_hash = (_hash ^ _bytes[_index]) * 1099511628211ull;
 	}
 	return _hash;
+}
+
+
+void ParticleSimulation::SpawnConflictualPair()
+{
+	if (HasConflictualPair())
+		return;
+
+	const float _radius = settings.radius;
+	const float _centerY = settings.worldHeight * 0.5f;
+	const sf::Vector2f _leftPosition(settings.worldWidth * 0.35f, _centerY);
+	const sf::Vector2f _rightPosition( settings.worldWidth * 0.65f, _centerY);
+
+	Particle _left;
+	_left.position = _leftPosition;
+	_left.previousPosition = _leftPosition;
+	_left.material = Material::Conflictual;
+
+	Particle _right;
+	_right.position = _rightPosition;
+	_right.previousPosition = _rightPosition;
+	_right.material = Material::Conflictual;
+
+	const int _firstIndex = static_cast<int>(particles.size());
+
+	particles.emplace_back(_left);
+	particles.emplace_back(_right);
+
+	conflictualIndices = {
+		_firstIndex,
+		_firstIndex + 1
+	};
+}
+
+
+bool ParticleSimulation::AreConflictualTouching() const
+{
+	if (!HasConflictualPair())
+		return false;
+
+	const Particle& _first = particles[conflictualIndices.first];
+	const Particle& _second = particles[conflictualIndices.second];
+	const sf::Vector2f _delta = _first.position - _second.position;
+	const float _distanceSquared = _delta.x * _delta.x + _delta.y * _delta.y;
+	const float _contactDistance = settings.radius * 2.0f;
+	return _distanceSquared <= _contactDistance * _contactDistance + 0.01f;
+}
+
+
+void ParticleSimulation::ApplyConflictualAttraction(float _deltaTime)
+{
+	if (!HasConflictualPair())
+		return;
+
+	Particle& _first = particles[conflictualIndices.first];
+	Particle& _second = particles[conflictualIndices.second];
+
+	const sf::Vector2f _direction = _second.position - _first.position;
+	const float _distanceSquared = _direction.x * _direction.x + _direction.y * _direction.y;
+
+	if (_distanceSquared <= 0.0001f)
+		return;
+
+	const float _distance = std::sqrt(_distanceSquared);
+	const sf::Vector2f _normalizedDirection(_direction.x / _distance, _direction.y / _distance);
+	constexpr float MAGNET_STRENGTH = 1200.f;
+	constexpr float MAX_DISPLACEMENT = 8.f;
+	const float _displacement = std::min(MAGNET_STRENGTH * _deltaTime * 0.5f, MAX_DISPLACEMENT);
+	const sf::Vector2f _movement(_normalizedDirection.x * _displacement, _normalizedDirection.y * _displacement);
+
+	_first.position += _movement;
+	_first.previousPosition += _movement;
+
+	_second.position -= _movement;
+	_second.previousPosition -= _movement;
 }

@@ -9,7 +9,6 @@ void ParticleRenderer::BuildVertices(const ParticleSimulation& _simulation, sf::
 
 	const vector<Particle>& _particles = _simulation.GetParticles();
 	const float _radius = _simulation.GetSettings().radius;
-	const int _gooCount = _simulation.GetSettings().gooCount;
 	const float _subDeltaTime = _simulation.GetLastSubDeltaTime();
 
 	_vertices.setPrimitiveType(sf::PrimitiveType::Triangles);
@@ -20,7 +19,10 @@ void ParticleRenderer::BuildVertices(const ParticleSimulation& _simulation, sf::
 		const Particle& _particle = _particles[_index];
 		const sf::Vector2f _velocity = (_particle.position - _particle.previousPosition) / _subDeltaTime;
 		const float _speed = sqrt(_velocity.x * _velocity.x + _velocity.y * _velocity.y);
-		const sf::Color _color = SpeedColor(_speed, _index < _gooCount ? Material::Goo : Material::Sand);
+		const sf::Color _color = SpeedColor(
+			_speed,
+			_particle.material
+		);
 
 		/* Un carré = deux triangles */
 		const float _left = _particle.position.x - _radius;
@@ -38,17 +40,46 @@ void ParticleRenderer::BuildVertices(const ParticleSimulation& _simulation, sf::
 
 sf::Color ParticleRenderer::SpeedColor(const float _speed, const Material& _material) const
 {
-	const int _key = static_cast<int>(_speed * 0.5f) * 2 + static_cast<int>(_material);
+	const int _key = static_cast<int>(_speed * 0.5f) * 3 + static_cast<int>(_material);
 	const auto _found = colorCache.find(_key);
 	if (_found != colorCache.end())
 	{
 		return _found->second;
 	}
 
+
 	const float _t = min(_speed / 500.0f, 1.0f);
-	const sf::Color _color = _material == Material::Goo
-		? sf::Color(static_cast<uint8_t>(80 + 175 * _t), static_cast<uint8_t>(200 - 70 * _t), static_cast<uint8_t>(110 - 50 * _t))
-		: sf::Color(static_cast<uint8_t>(60 + 195 * _t), static_cast<uint8_t>(150 - 20 * _t), static_cast<uint8_t>(255 - 195 * _t));
+
+	sf::Color _color;
+
+	switch (_material)
+	{
+	case Material::Goo:
+		_color = sf::Color(
+			static_cast<uint8_t>(80 + 175 * _t),
+			static_cast<uint8_t>(200 - 70 * _t),
+			static_cast<uint8_t>(110 - 50 * _t)
+		);
+		break;
+
+	case Material::Conflictual:
+		_color = sf::Color(
+			static_cast<uint8_t>(220 + 35 * _t),
+			static_cast<uint8_t>(45 + 40 * _t),
+			static_cast<uint8_t>(65 + 40 * _t)
+		);
+		break;
+
+	case Material::Sand:
+	default:
+		_color = sf::Color(
+			static_cast<uint8_t>(60 + 195 * _t),
+			static_cast<uint8_t>(150 - 20 * _t),
+			static_cast<uint8_t>(255 - 195 * _t)
+		);
+		break;
+	}
+
 	colorCache.emplace(_key, _color);
 	return _color;
 }
