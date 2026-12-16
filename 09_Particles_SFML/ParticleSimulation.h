@@ -74,9 +74,7 @@ public:
 
 
 	void SpawnConflictualPair();
-
 	bool AreConflictualTouching() const;
-
 	bool HasConflictualPair() const
 	{
 		return conflictualIndices.first >= 0 &&
@@ -84,6 +82,8 @@ public:
 	}
 
 	void ApplyConflictualAttraction(float _deltaTime);
+
+	void RemoveConflictualLoser(const bool _loserIsA);
 
 private:
 	void Integrate(const float _subDeltaTime, const MouseInput& _mouse);

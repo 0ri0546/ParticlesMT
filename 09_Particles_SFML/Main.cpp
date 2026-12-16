@@ -27,24 +27,41 @@ int main(int _argc, char* _argv[])
 	const LaunchMode _mode = LaunchMenu::Choose(_argc, _argv, _settings.title);
 
 	int _result = EXIT_SUCCESS;
-	switch (_mode)
-	{
-	case LaunchMode::Window:
-		_result = ParticleWindow(_settings).Run(0);
-		break;
-	case LaunchMode::Test:
-		_result = ParticleTest(_settings).Run();
-		break;
-	case LaunchMode::Bench:
-		_result = ParticleBench(_settings).Run();
-		break;
-	case LaunchMode::Capture:
-	case LaunchMode::CaptureMulti:
-		_result = ParticleWindow(_settings).Run(_settings.captureFrame);
-		break;
-	case LaunchMode::Quit:
-		break;
-	}
+
+    switch (_mode)
+    {
+    case LaunchMode::WindowWithoutConflictual:
+        _result = ParticleWindow(_settings, false).Run(0);
+        break;
+
+    case LaunchMode::WindowWithConflictual:
+        _result = ParticleWindow(_settings, true).Run(0);
+        break;
+
+    case LaunchMode::Test:
+        _result = ParticleTest(_settings).Run();
+        break;
+
+    case LaunchMode::Bench:
+        _result = ParticleBench(_settings).Run();
+        break;
+
+    case LaunchMode::Capture:
+    case LaunchMode::CaptureMulti:
+        _result = ParticleWindow(_settings, true).Run(_settings.captureFrame);
+        break;
+
+    case LaunchMode::Quit:
+        break;
+    }
+
+    if (LaunchMenu::IsInteractive(_argc) && (_mode == LaunchMode::Test || _mode == LaunchMode::Bench))
+    {
+        LaunchMenu::WaitForEnter();
+    }
+
+    return _result;
+
 
 	if (LaunchMenu::IsInteractive(_argc) && (_mode == LaunchMode::Test || _mode == LaunchMode::Bench))
 	{

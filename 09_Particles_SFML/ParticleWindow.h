@@ -10,6 +10,8 @@
 #include "ParticleAppSettings.h"
 #include "ParticleRenderer.h"
 #include "ParticleSimulation.h"
+#include "BattleSystem.h"
+#include "BattleRenderer.h"
 
 using namespace std;
 
@@ -21,7 +23,7 @@ using namespace std;
 class ParticleWindow
 {
 public:
-	explicit ParticleWindow(const ParticleAppSettings& _settings);
+	explicit ParticleWindow(const ParticleAppSettings& _settings, const bool _enableConflictual = true);
 
 	/* _autoCaptureFrame > 0 : capture l'écran à cette frame puis ferme */
 	int Run(const int _autoCaptureFrame);
@@ -54,4 +56,32 @@ private:
 
 	bool conflictualEncounterStarted = false;
 	bool magneticAttractionEnabled = false;
+
+	void StartCinematicZoom();
+	void UpdateCinematicZoom();
+	void ResetCinematicZoom();
+
+	sf::View cinematicView;
+
+	bool cinematicZoomActive = false;
+	float cinematicZoomElapsed = 0.f;
+	chrono::steady_clock::time_point cinematicLastUpdate;
+
+	sf::Vector2f cinematicStartCenter;
+	sf::Vector2f cinematicTargetCenter;
+
+	sf::Vector2f cinematicStartSize;
+	sf::Vector2f cinematicTargetSize;
+
+	BattleSystem battleSystem;
+	BattleRenderer battleRenderer;
+
+	bool battleStarted = false;
+
+	void ReturnToSimulation();
+
+	bool duelBannerActive = false;
+	float duelBannerElapsed = 0.f;
+
+	bool enableConflictual = true;
 };

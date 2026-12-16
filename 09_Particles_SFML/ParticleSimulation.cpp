@@ -479,7 +479,23 @@ void ParticleSimulation::ApplyConflictualAttraction(float _deltaTime)
 
 	_first.position += _movement;
 	_first.previousPosition += _movement;
-
 	_second.position -= _movement;
 	_second.previousPosition -= _movement;
+}
+
+void ParticleSimulation::RemoveConflictualLoser(const bool _loserIsA)
+{
+	if (!HasConflictualPair())
+		return;
+
+	const int _loserIndex = _loserIsA ? conflictualIndices.first : conflictualIndices.second;
+
+	if (_loserIndex < 0 || _loserIndex >= static_cast<int>(particles.size()))
+	{
+		return;
+	}
+
+	particles.erase(particles.begin() + _loserIndex);
+
+	conflictualIndices = { -1, -1 };
 }
