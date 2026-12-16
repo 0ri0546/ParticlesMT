@@ -159,7 +159,7 @@ void ParticleSimulation::BuildGrid()
 
 namespace
 {
-	constexpr int CollisionBandCount = 16;
+	constexpr int CollisionBandCount = 21;
 
 	struct CollisionParams
 	{
@@ -244,7 +244,7 @@ namespace
 		for (int _a = _beginA; _a < _endA; ++_a)
 		{
 			const int _indexA = _grid.ItemAt(_a);
-			for (int _b = _grid.CellBegin(_cellB); _b < _endB; ++_b)
+			for (int _b = _beginB; _b < _endB; ++_b)
 			{
 				const int _indexB = _grid.ItemAt(_b);
 				ResolvePair(_particles[_indexA], _particles[_indexB], _params, _stats, _recordStats);
