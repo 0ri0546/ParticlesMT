@@ -17,7 +17,7 @@ using namespace std;
 class ParticleRenderer
 {
 public:
-	void BuildVertices(const ParticleSimulation& _simulation, sf::VertexArray& _vertices, FrameProfile& _profile) const;
+	void BuildVertices(const ParticleSimulation& _simulation, sf::VertexArray& _vertices, FrameProfile& _profile);
 
 private:
 	sf::Color SpeedColor(const float _speed, const Material& _material) const;

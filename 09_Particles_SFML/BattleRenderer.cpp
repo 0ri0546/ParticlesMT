@@ -9,8 +9,15 @@ BattleRenderer::BattleRenderer()
     fontLoaded = font.openFromFile("C:/Windows/Fonts/arial.ttf");
     if (duelBannerTexture.loadFromFile("assets/duel_banner.png"))
     {
-        duelBannerSprite =
-            std::make_unique<sf::Sprite>(duelBannerTexture);
+        duelBannerSprite = std::make_unique<sf::Sprite>(duelBannerTexture);
+    }
+    if (BlueDuelistTexture.loadFromFile("assets/BlueParticle.png"))
+    {
+        BlueDuelistSprite = std::make_unique<sf::Sprite>(BlueDuelistTexture);
+    }
+    if (RedDuelistTexture.loadFromFile("assets/RedParticle.png"))
+    {
+        RedDuelistSprite = std::make_unique<sf::Sprite>(RedDuelistTexture);
     }
 }
 
@@ -65,21 +72,23 @@ void BattleRenderer::Draw(
 
     DrawHealthBar(
         _window,
-        { _leftX - BAR_WIDTH * 0.5f, _centerY - 115.f },
+        { _leftX - BAR_WIDTH * 0.5f, _centerY + 50.f },
         BAR_WIDTH,
         BAR_HEIGHT,
         _battle.GetHealthA(),
-        _battle.GetMaxHealth(),
+        _battle.GetMaxHealthA(),
+        _battle.GetAttaqueDamageA(),
         sf::Color(50, 150, 255)
     );
 
     DrawHealthBar(
         _window,
-        { _rightX - BAR_WIDTH * 0.5f, _centerY - 115.f },
+        { _rightX - BAR_WIDTH * 0.5f, _centerY + 50.f},
         BAR_WIDTH,
         BAR_HEIGHT,
         _battle.GetHealthB(),
-        _battle.GetMaxHealth(),
+        _battle.GetMaxHealthB(),
+        _battle.GetAttaqueDamageB(),
         sf::Color(255, 75, 75)
     );
 
@@ -87,16 +96,14 @@ void BattleRenderer::Draw(
         _window,
         _positionA,
         FIGHTER_RADIUS,
-        sf::Color(50, 150, 255),
-        _battle.IsAttacking() && _battle.IsAttackerA()
+        true
     );
 
     DrawFighter(
         _window,
         _positionB,
         FIGHTER_RADIUS,
-        sf::Color(255, 75, 75),
-        _battle.IsAttacking() && !_battle.IsAttackerA()
+        false
     );
 
     if (_battle.IsFinished())
@@ -225,50 +232,26 @@ void BattleRenderer::DrawFighter(
     sf::RenderWindow& _window,
     const sf::Vector2f _position,
     const float _radius,
-    const sf::Color _color,
-    const bool _isAttacking
+    const bool _isBlue
 )
 {
     const float _size = _radius * 2.f;
 
-    sf::RectangleShape _halo({
-        _size + 24.f,
-        _size + 24.f
-        });
+    if (_isBlue)
+    {
+        BlueDuelistSprite->setScale({ 3, 3 });
+        BlueDuelistSprite->setPosition({ _position });
+        BlueDuelistSprite->setOrigin({ _radius, _radius });
+    }
+    else
+    {
+        RedDuelistSprite->setScale({ 3, 3 });
+        RedDuelistSprite->setPosition({ _position });
+        RedDuelistSprite->setOrigin({ _radius, _radius });
+    }
 
-    _halo.setOrigin({
-        _radius + 12.f,
-        _radius + 12.f
-        });
-
-    _halo.setPosition(_position);
-
-    _halo.setFillColor(sf::Color(
-        _color.r,
-        _color.g,
-        _color.b,
-        _isAttacking ? 100 : 45
-    ));
-
-    _window.draw(_halo);
-
-    sf::RectangleShape _fighter({ _size, _size });
-
-    _fighter.setOrigin({ _radius, _radius });
-    _fighter.setPosition(_position);
-    _fighter.setFillColor(_color);
-
-    _window.draw(_fighter);
-
-    sf::RectangleShape _outline({ _size, _size });
-
-    _outline.setOrigin({ _radius, _radius });
-    _outline.setPosition(_position);
-    _outline.setFillColor(sf::Color::Transparent);
-    _outline.setOutlineThickness(4.f);
-    _outline.setOutlineColor(sf::Color::White);
-
-    _window.draw(_outline);
+    _window.draw(*BlueDuelistSprite);
+    _window.draw(*RedDuelistSprite);
 }
 
 void BattleRenderer::DrawHealthBar(
@@ -276,8 +259,9 @@ void BattleRenderer::DrawHealthBar(
     const sf::Vector2f _position,
     const float _width,
     const float _height,
-    const int _health,
-    const int _maxHealth,
+    const float _health,
+    const float _maxHealth,
+    const float _attaqueDamage,
     const sf::Color _color
 )
 {
@@ -297,7 +281,23 @@ void BattleRenderer::DrawHealthBar(
     _fill.setPosition(_position);
     _fill.setFillColor(_color);
 
+    std::ostringstream text; 
+    text << std::fixed << std::setprecision(2) << _health << " / " << _maxHealth;
+
+    sf::Text _title(font, text.str(), 32);
+    _title.setFillColor(sf::Color(255, 220, 100));
+    _title.setPosition({ _position.x, _position.y + 50.0f});
+
+    std::ostringstream textAttaque;
+    textAttaque << std::fixed << std::setprecision(2) << " Attaque : " << _attaqueDamage;
+
+    sf::Text _titleAttaque(font, textAttaque.str(), 32);
+    _titleAttaque.setFillColor(sf::Color(255, 220, 100));
+    _titleAttaque.setPosition({ _position.x, _position.y + 90.0f });
+    
     _window.draw(_fill);
+    _window.draw(_title);
+    _window.draw(_titleAttaque);
 }
 
 void BattleRenderer::DrawDuelBanner(sf::RenderWindow& _window)

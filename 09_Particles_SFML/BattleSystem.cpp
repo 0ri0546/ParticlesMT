@@ -2,13 +2,21 @@
 #include "BattleSystem.h"
 
 #include <algorithm>
+#include <random>
 
 void BattleSystem::Start()
 {
-    healthA = maxHealth;
-    healthB = maxHealth;
+    srand(time(nullptr));
+    maxHealthA = rand() % 20 + maxHealth - 10.0f; // random entre 90 et 110
+    maxHealthB = rand() % 20 + maxHealth - 10.0f;
 
-    attackerA = true;
+    healthA = maxHealthA;
+    healthB = maxHealthB;
+
+    attaqueDamageA = rand() % 4 + ATTACK_DAMAGE - 2.0f;  // random entre 8 et 12
+    attaqueDamageB = rand() % 4 + ATTACK_DAMAGE - 2.0f;
+    
+    attackerA = rand() % 2;
 
     phase = Phase::AttackOut;
     phaseElapsed = 0.f;
@@ -79,10 +87,10 @@ void BattleSystem::ApplyDamage()
 {
     if (attackerA)
     {
-        healthB = std::max(0, healthB - ATTACK_DAMAGE);
+        healthB = std::max(0.0f, healthB - attaqueDamageA);
     }
     else
     {
-        healthA = std::max(0, healthA - ATTACK_DAMAGE);
+        healthA = std::max(0.0f, healthA - attaqueDamageB);
     }
 }

@@ -15,8 +15,14 @@ public:
     void Start();
     void Update(float _deltaTime);
 
-    int GetHealthA() const { return healthA; }
-    int GetHealthB() const { return healthB; }
+    float GetHealthA() const { return healthA; }
+    float GetHealthB() const { return healthB; }
+
+    float GetMaxHealthA() const { return maxHealthA; }
+    float GetMaxHealthB() const { return maxHealthB; }
+
+    float GetAttaqueDamageA() const { return attaqueDamageA; }
+    float GetAttaqueDamageB() const { return attaqueDamageB; }
 
     int GetMaxHealth() const { return maxHealth; }
 
@@ -39,15 +45,18 @@ public:
 private:
     void ApplyDamage();
 
-    static constexpr int MAX_HEALTH = 100;
-    static constexpr int ATTACK_DAMAGE = 10;
+    int ATTACK_DAMAGE = 10.0f;
+    float attaqueDamageA;
+    float attaqueDamageB;
 
     static constexpr float ATTACK_DURATION = 1.0f;
     static constexpr float TURN_PAUSE = 1.5f;
 
-    int maxHealth = MAX_HEALTH;
-    int healthA = MAX_HEALTH;
-    int healthB = MAX_HEALTH;
+    float maxHealth = 100.0f;
+    float maxHealthA;
+    float maxHealthB;
+    float healthA;
+    float healthB;
 
     bool attackerA = true;
 
