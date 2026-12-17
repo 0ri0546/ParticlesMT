@@ -11,6 +11,8 @@
 ParticleWindow::ParticleWindow(const ParticleAppSettings& _settings, const bool _enableConflictual)
 	: settings(_settings),
 	simulation(_settings.simulation, _settings.seed),
+	blackHoleRenderer(_settings.simulation),
+	blackHoleSystem(const_cast<std::vector<Particle>&>(simulation.GetParticles())),
 	window(sf::VideoMode({ static_cast<unsigned int>(_settings.simulation.worldWidth), static_cast<unsigned int>(_settings.simulation.worldHeight) }),
 		_settings.title + " - Multithreading C++", sf::Style::Titlebar | sf::Style::Close),
 	challenge("particules", _settings.challengeMinimumStep),
@@ -92,6 +94,11 @@ int ParticleWindow::Run(const int _autoCaptureFrame)
 		if (battleStarted)
 		{
 			battleSystem.Update(settings.deltaTime);
+		}
+
+		{
+			blackHoleActive = blackHoleSystem.Update(window, settings.deltaTime, blackHoleRenderer.GetRadius());
+			blackHoleRenderer.Update(window, blackHoleSystem.GetIngested());
 		}
 
 		renderer.BuildVertices(simulation, vertices, profile);
@@ -238,6 +245,11 @@ void ParticleWindow::Render(const int _autoCaptureFrame)
 
 	window.setView(window.getDefaultView());
 
+	if (!conflictualEncounterStarted && blackHoleActive)
+	{
+		blackHoleRenderer.Draw(window);
+	}
+
 	if (duelBannerActive)
 	{
 		battleRenderer.DrawDuelBanner(window);
@@ -262,7 +274,7 @@ void ParticleWindow::Render(const int _autoCaptureFrame)
 	{
 		_info.lines.push_back(message);
 	}
-	_info.controls = "M mono/multi   Haut/Bas threads   C defi   T trace   R reset\nEspace pause   F12 capture   Clic gauche attire, clic droit repousse";
+	_info.controls = "M mono/multi   Haut/Bas threads   C defi   T trace   R reset\nEspace pause   F12 capture   Clic gauche attire, clic droit repousse\nClic molette black hole";
 	if (enableConflictual)
 	{
 		_info.controls += "\nD Approcher Conflictual";
