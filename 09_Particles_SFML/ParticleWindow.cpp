@@ -248,11 +248,6 @@ void ParticleWindow::Render(const int _autoCaptureFrame)
 		battleRenderer.Draw(window, battleSystem);
 	}
 
-	if (battleStarted)
-	{
-		battleRenderer.Draw(window, battleSystem);
-	}
-
 	HudInfo _info;
 	_info.title = settings.title;
 	_info.lines.push_back(to_string(simulation.GetCount()) + " particules   " + challenge.GetStatus());

@@ -22,7 +22,7 @@ int ParticleBench::Run() const
 		ParticleSimulation _simulation(settings.simulation, settings.seed);
 		_simulation.Reset(settings.benchCount);
 		_simulation.SetThreading(_threads > 1, _threads);
-		const ParticleRenderer _renderer;
+		ParticleRenderer _renderer;
 		FrameProfile _profile;
 		sf::VertexArray _vertices;
 

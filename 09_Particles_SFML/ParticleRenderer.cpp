@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-void ParticleRenderer::BuildVertices(const ParticleSimulation& _simulation, sf::VertexArray& _vertices, FrameProfile& _profile) const
+void ParticleRenderer::BuildVertices(const ParticleSimulation& _simulation, sf::VertexArray& _vertices, FrameProfile& _profile)
 {
 	StageScope _scope(_profile, "Sommets");
 

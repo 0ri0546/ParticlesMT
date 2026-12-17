@@ -29,8 +29,7 @@ private:
         sf::RenderWindow& _window,
         sf::Vector2f _position,
         float _radius,
-        sf::Color _color,
-        bool _isAttacking
+        bool _siBlue
     );
 
     void DrawHealthBar(
@@ -38,8 +37,9 @@ private:
         sf::Vector2f _position,
         float _width,
         float _height,
-        int _health,
-        int _maxHealth,
+        float _health,
+        float _maxHealth,
+        const float _attaqueDamage,
         sf::Color _color
     );
 
@@ -60,4 +60,7 @@ private:
 
     sf::Texture duelBannerTexture;
     std::unique_ptr<sf::Sprite> duelBannerSprite;
+
+    sf::Texture BlueDuelistTexture, RedDuelistTexture;
+    std::unique_ptr<sf::Sprite> BlueDuelistSprite, RedDuelistSprite;
 };
