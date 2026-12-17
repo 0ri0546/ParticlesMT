@@ -10,6 +10,8 @@ Simulation de particules 2D développée en C++ avec SFML 3. Le projet porte pri
 [![CMake](https://img.shields.io/badge/CMake-Build-064F8C?style=for-the-badge&logo=cmake&logoColor=white)](https://cmake.org/)
 [![Visual Studio](https://img.shields.io/badge/Visual_Studio-2022-5C2D91?style=for-the-badge&logo=visualstudio&logoColor=white)](https://visualstudio.microsoft.com/)
 
+Lien du [rapport](https://docs.google.com/document/d/1YHA__tIhof6DLwgYcCE0-0vlyVbGQ4mYRdE3kaFnG9c/edit?usp=sharing)
+
 </div>
 
 ## Contexte et démarche du projet
