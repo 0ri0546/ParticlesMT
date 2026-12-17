@@ -472,7 +472,7 @@ void ParticleSimulation::ApplyConflictualAttraction(float _deltaTime)
 
 	const float _distance = std::sqrt(_distanceSquared);
 	const sf::Vector2f _normalizedDirection(_direction.x / _distance, _direction.y / _distance);
-	constexpr float MAGNET_STRENGTH = 1200.f;
+	constexpr float MAGNET_STRENGTH = 12000.f;
 	constexpr float MAX_DISPLACEMENT = 8.f;
 	const float _displacement = std::min(MAGNET_STRENGTH * _deltaTime * 0.5f, MAX_DISPLACEMENT);
 	const sf::Vector2f _movement(_normalizedDirection.x * _displacement, _normalizedDirection.y * _displacement);
