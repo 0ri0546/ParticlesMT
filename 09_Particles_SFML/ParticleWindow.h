@@ -12,6 +12,8 @@
 #include "ParticleSimulation.h"
 #include "BattleSystem.h"
 #include "BattleRenderer.h"
+#include "BlackHoleSystem.h"
+#include "BlackHoleRenderer.h"
 
 using namespace std;
 
@@ -76,6 +78,9 @@ private:
 	BattleSystem battleSystem;
 	BattleRenderer battleRenderer;
 
+	BlackHoleSystem blackHoleSystem;
+	BlackHoleRenderer blackHoleRenderer;
+
 	bool battleStarted = false;
 
 	void ReturnToSimulation();
@@ -84,4 +89,5 @@ private:
 	float duelBannerElapsed = 0.f;
 
 	bool enableConflictual = true;
+	bool blackHoleActive = false;
 };

@@ -142,6 +142,8 @@
   <ItemGroup>
     <ClCompile Include="BattleRenderer.cpp" />
     <ClCompile Include="BattleSystem.cpp" />
+    <ClCompile Include="BlackHoleRenderer.cpp" />
+    <ClCompile Include="BlackHoleSystem.cpp" />
     <ClCompile Include="ContactStats.cpp" />
     <ClCompile Include="Main.cpp" />
     <ClCompile Include="ParticleBench.cpp" />
@@ -154,6 +156,8 @@
     <ClInclude Include="..\Common\ThreadPool.h" />
     <ClInclude Include="BattleRenderer.h" />
     <ClInclude Include="BattleSystem.h" />
+    <ClInclude Include="BlackHoleRenderer.h" />
+    <ClInclude Include="BlackHoleSystem.h" />
     <ClInclude Include="ContactStats.h" />
     <ClInclude Include="ParticleAppSettings.h" />
     <ClInclude Include="ParticleBench.h" />
